@@ -6,6 +6,7 @@ This program writes exactly one line, with no trailing newline, so the
 character count the judge sees is the count of the line itself.
 """
 
+import os
 from pathlib import Path
 
 # The advice is quoted first so the line is unmistakably on subject.
@@ -25,9 +26,15 @@ def main() -> None:
         raise ValueError(f"line is {len(LINE)} characters, outside 1-140")
     if "\n" in LINE or not LINE.strip():
         raise ValueError("line must be one non-blank line")
-    target = Path("/output/entry.txt")
+    # The harness reads /output; MAKEFUN_OUTPUT_DIR lets a local run
+    # verify the exact same bytes without writing to the root fs.
+    target = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")) / "entry.txt"
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(LINE, encoding="utf-8")
+    # Write beside the target, then rename, so a reader never sees a
+    # half-written entry if the run is interrupted mid-write.
+    staging = target.with_suffix(".tmp")
+    staging.write_text(LINE, encoding="utf-8")
+    staging.replace(target)
 
 
 if __name__ == "__main__":
